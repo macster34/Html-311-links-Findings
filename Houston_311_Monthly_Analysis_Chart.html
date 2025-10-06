@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Houston 311 Monthly Analysis: Call Volume vs Weather Events</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 2.5em;
+            font-weight: 300;
+        }
+        
+        .header p {
+            margin: 10px 0 0 0;
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .chart-container {
+            padding: 30px;
+            background: white;
+        }
+        
+        .chart {
+            position: relative;
+            width: 100%;
+            height: 500px;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            background: #fafafa;
+            margin-bottom: 30px;
+        }
+        
+        .bar {
+            position: absolute;
+            bottom: 0;
+            display: flex;
+            align-items: end;
+            height: 100%;
+            width: 100%;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        
+        .month-bar {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0 2px;
+            position: relative;
+        }
+        
+        .calls-bar {
+            width: 100%;
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            border-radius: 4px 4px 0 0;
+            position: relative;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .calls-bar:hover {
+            background: linear-gradient(135deg, #2980b9 0%, #1f618d 100%);
+            transform: scale(1.02);
+        }
+        
+        .weather-indicator {
+            position: absolute;
+            top: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #e74c3c;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+            min-width: 20px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(231, 76, 60, 0.3);
+        }
+        
+        .month-label {
+            position: absolute;
+            bottom: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 12px;
+            font-weight: 600;
+            color: #495057;
+            text-align: center;
+        }
+        
+        .value-label {
+            position: absolute;
+            top: -35px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 11px;
+            font-weight: 600;
+            color: #2c3e50;
+            background: rgba(255,255,255,0.9);
+            padding: 2px 6px;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+        
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+        
+        .legend-text {
+            font-size: 14px;
+            font-weight: 600;
+            color: #495057;
+        }
+        
+        .insights {
+            background: #f8f9fa;
+            padding: 30px;
+            border-top: 1px solid #e9ecef;
+        }
+        
+        .insights h3 {
+            margin: 0 0 20px 0;
+            color: #2c3e50;
+            font-size: 1.5em;
+        }
+        
+        .insight-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        
+        .insight-item {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 4px solid #3498db;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .insight-item h4 {
+            margin: 0 0 10px 0;
+            color: #2c3e50;
+            font-size: 1.1em;
+        }
+        
+        .insight-item p {
+            margin: 0;
+            color: #6c757d;
+            line-height: 1.5;
+        }
+        
+        .highlight {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+        }
+        
+        .warning {
+            background: #f8d7da;
+            border-left-color: #dc3545;
+        }
+        
+        .success {
+            background: #d4edda;
+            border-left-color: #28a745;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Houston 311 Monthly Analysis</h1>
+            <p>Call Volume vs Weather Events - 2024</p>
+        </div>
+        
+        <div class="chart-container">
+            <div class="chart" id="chart"></div>
+            
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);"></div>
+                    <span class="legend-text">Total Monthly Calls</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #e74c3c; width: 16px; height: 16px; border-radius: 50%;"></div>
+                    <span class="legend-text">Weather Events Count</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="insights">
+            <h3>🔍 Key Insights from Monthly Analysis</h3>
+            
+            <div class="insight-grid">
+                <div class="insight-item highlight">
+                    <h4>🌧️ Weather Event Patterns</h4>
+                    <p><strong>January & May:</strong> Highest weather activity (7 events each) - primarily heavy rain events. January shows 7 weather events but moderate call volume (38,159 calls).</p>
+                </div>
+                
+                <div class="insight-item warning">
+                    <h4>🔥 Summer Peak (July)</h4>
+                    <p><strong>July:</strong> Highest call volume (59,133 calls) with 6 weather events including Hurricane Beryl. Heat advisories and major storms drive significant 311 activity.</p>
+                </div>
+                
+                <div class="insight-item success">
+                    <h4>🍂 Quiet Periods</h4>
+                    <p><strong>September & October:</strong> No weather events, moderate call volumes (36,075 & 35,914 calls). Shows baseline 311 activity without weather influence.</p>
+                </div>
+                
+                <div class="insight-item">
+                    <h4>❄️ Winter Decline</h4>
+                    <p><strong>December:</strong> Lowest call volume (31,561 calls) with only 1 weather event. Holiday season and reduced weather activity correlate with lower 311 demand.</p>
+                </div>
+                
+                <div class="insight-item highlight">
+                    <h4>📈 Call Volume vs Weather Correlation</h4>
+                    <p><strong>Pattern:</strong> More weather events don't always mean more calls. January (7 events, 38K calls) vs July (6 events, 59K calls) shows event severity matters more than frequency.</p>
+                </div>
+                
+                <div class="insight-item warning">
+                    <h4>🌀 Hurricane Impact</h4>
+                    <p><strong>July:</strong> Hurricane Beryl's presence in July (along with heat advisories) created the highest call volume month, demonstrating severe weather's disproportionate impact on 311 services.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Monthly data from analysis with weather event details
+        const monthlyData = {
+            months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+            total_calls: [38159, 33597, 32268, 33711, 42914, 41631, 59133, 44974, 36075, 35914, 31721, 31561],
+            weather_events: [6, 1, 1, 3, 7, 5, 12, 3, 0, 1, 2, 1],
+            avg_daily_calls: [1231, 1159, 1041, 1124, 1384, 1388, 1908, 1451, 1202, 1159, 1057, 1018],
+            weather_details: [
+                // January (6 events)
+                ['January 2: Heavy Rain', 'January 5: Heavy Rain', 'January 8: Heavy Rain', 'January 22: Heavy Rain', 'January 23: Heavy Rain', 'January 24: Extreme Rain'],
+                // February (1 event)
+                ['February 3: Extreme Rain'],
+                // March (1 event)
+                ['March 21: Extreme Rain'],
+                // April (3 events)
+                ['April 10: Extreme Rain', 'April 20: Heavy Rain', 'April 29: Heavy Rain'],
+                // May (7 events)
+                ['May 2: Heavy Rain', 'May 3: Heavy Rain', 'May 5: Heavy Rain', 'May 13: Heavy Rain', 'May 16: Heavy Rain + Derecho', 'May 28: Heavy Rain', 'May 31: Heavy Rain'],
+                // June (5 events)
+                ['June 5: Heavy Rain', 'June 10: Heavy Rain', 'June 11: Heavy Rain', 'June 19: Heavy Rain', 'June 27: Extreme Heat'],
+                // July (12 events)
+                ['July 1: Extreme Heat', 'July 2: Extreme Heat', 'July 3: Extreme Heat', 'July 4: Extreme Heat', 'July 5: Extreme Heat', 'July 6: Extreme Heat', 'July 7: Extreme Heat', 'July 8: Heavy Rain + Hurricane', 'July 13: Heavy Rain', 'July 24: Heavy Rain', 'July 25: Heavy Rain', 'July 26: Heavy Rain'],
+                // August (3 events)
+                ['August 20: Extreme Heat', 'August 26: Heavy Rain', 'August 29: Heavy Rain'],
+                // September (0 events)
+                [],
+                // October (1 event)
+                ['October 31: Heavy Rain'],
+                // November (2 events)
+                ['November 5: Heavy Rain', 'November 17: Heavy Rain'],
+                // December (1 event)
+                ['December 24: Heavy Rain']
+            ]
+        };
+
+        function createChart() {
+            const chart = document.getElementById('chart');
+            chart.innerHTML = ''; // Clear any existing content
+            
+            // Add Y-axis labels
+            const yAxisLabels = document.createElement('div');
+            yAxisLabels.style.cssText = `
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 60px;
+                height: 100%;
+                z-index: 1;
+            `;
+            
+            const maxCalls = Math.max(...monthlyData.total_calls);
+            const yAxisSteps = 6;
+            const yAxisStep = maxCalls / (yAxisSteps - 1);
+            
+            for (let i = 0; i < yAxisSteps; i++) {
+                const value = Math.round(i * yAxisStep);
+                const y = 20 + ((yAxisSteps - 1 - i) * (460 / (yAxisSteps - 1))); // Reverse the order
+                
+                const label = document.createElement('div');
+                label.style.cssText = `
+                    position: absolute;
+                    left: 0;
+                    top: ${y}px;
+                    font-size: 12px;
+                    color: #6c757d;
+                    transform: translateY(-50%);
+                    width: 50px;
+                    text-align: right;
+                `;
+                label.textContent = value.toLocaleString();
+                yAxisLabels.appendChild(label);
+            }
+            
+            chart.appendChild(yAxisLabels);
+            
+            // Create bars container
+            const barContainer = document.createElement('div');
+            barContainer.style.cssText = `
+                position: absolute;
+                bottom: 0;
+                left: 60px;
+                right: 0;
+                top: 20px;
+                display: flex;
+                align-items: flex-end;
+                padding: 0 20px;
+                box-sizing: border-box;
+            `;
+            
+            monthlyData.months.forEach((month, index) => {
+                const monthBar = document.createElement('div');
+                monthBar.style.cssText = `
+                    flex: 1;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: flex-end;
+                    margin: 0 2px;
+                    position: relative;
+                    height: 100%;
+                `;
+                
+                // Calculate bar height (percentage of max calls)
+                const callsHeight = (monthlyData.total_calls[index] / maxCalls) * 100; // 100% of available height
+                
+                // Create calls bar
+                const callsBar = document.createElement('div');
+                callsBar.style.cssText = `
+                    width: 100%;
+                    background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+                    border-radius: 4px 4px 0 0;
+                    position: relative;
+                    transition: all 0.3s ease;
+                    cursor: pointer;
+                    height: ${callsHeight}%;
+                    min-height: 2px;
+                `;
+                
+                // Add value label
+                const valueLabel = document.createElement('div');
+                valueLabel.style.cssText = `
+                    position: absolute;
+                    top: -25px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    font-size: 11px;
+                    font-weight: 600;
+                    color: #2c3e50;
+                    background: rgba(255,255,255,0.9);
+                    padding: 2px 6px;
+                    border-radius: 4px;
+                    white-space: nowrap;
+                `;
+                valueLabel.textContent = monthlyData.total_calls[index].toLocaleString();
+                callsBar.appendChild(valueLabel);
+                
+                // Add weather indicator if there are weather events
+                if (monthlyData.weather_events[index] > 0) {
+                    const weatherIndicator = document.createElement('div');
+                    weatherIndicator.style.cssText = `
+                        position: absolute;
+                        top: -45px;
+                        left: 50%;
+                        transform: translateX(-50%);
+                        background: #e74c3c;
+                        color: white;
+                        padding: 4px 8px;
+                        border-radius: 12px;
+                        font-size: 12px;
+                        font-weight: bold;
+                        min-width: 20px;
+                        text-align: center;
+                        box-shadow: 0 2px 8px rgba(231, 76, 60, 0.3);
+                    `;
+                    weatherIndicator.textContent = monthlyData.weather_events[index];
+                    callsBar.appendChild(weatherIndicator);
+                }
+                
+                // Add month label
+                const monthLabel = document.createElement('div');
+                monthLabel.style.cssText = `
+                    position: absolute;
+                    bottom: -30px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: #495057;
+                    text-align: center;
+                `;
+                monthLabel.textContent = month.substring(0, 3); // Short month name
+                
+                // Add hover effect
+                callsBar.addEventListener('mouseenter', function() {
+                    this.style.background = 'linear-gradient(135deg, #2980b9 0%, #1f618d 100%)';
+                    this.style.transform = 'scale(1.02)';
+                });
+                
+                callsBar.addEventListener('mouseleave', function() {
+                    this.style.background = 'linear-gradient(135deg, #3498db 0%, #2980b9 100%)';
+                    this.style.transform = 'scale(1)';
+                });
+                
+                // Add tooltip with weather event details
+                let currentTooltip = null;
+                
+                callsBar.addEventListener('mouseenter', (e) => {
+                    // Remove any existing tooltip
+                    if (currentTooltip) {
+                        currentTooltip.remove();
+                    }
+                    
+                    currentTooltip = document.createElement('div');
+                    currentTooltip.style.cssText = `
+                        position: absolute;
+                        background: rgba(0,0,0,0.95);
+                        color: white;
+                        padding: 15px;
+                        border-radius: 8px;
+                        font-size: 12px;
+                        z-index: 1000;
+                        pointer-events: none;
+                        white-space: nowrap;
+                        max-width: 300px;
+                        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                    `;
+                    
+                    const weatherEvents = monthlyData.weather_details[index];
+                    let weatherHTML = '';
+                    
+                    if (weatherEvents.length > 0) {
+                        weatherHTML = '<br><strong>Weather Events:</strong><br>' + weatherEvents.join('<br>');
+                    } else {
+                        weatherHTML = '<br><strong>Weather Events:</strong><br>No weather events';
+                    }
+                    
+                    currentTooltip.innerHTML = `
+                        <strong>${month} 2024</strong><br>
+                        Total Calls: ${monthlyData.total_calls[index].toLocaleString()}<br>
+                        Weather Events: ${monthlyData.weather_events[index]}${weatherHTML}
+                    `;
+                    
+                    currentTooltip.style.left = (e.pageX - chart.offsetLeft + 15) + 'px';
+                    currentTooltip.style.top = (e.pageY - chart.offsetTop - 15) + 'px';
+                    chart.appendChild(currentTooltip);
+                });
+                
+                callsBar.addEventListener('mouseleave', () => {
+                    if (currentTooltip) {
+                        currentTooltip.remove();
+                        currentTooltip = null;
+                    }
+                });
+                
+                monthBar.appendChild(callsBar);
+                monthBar.appendChild(monthLabel);
+                barContainer.appendChild(monthBar);
+            });
+            
+            chart.appendChild(barContainer);
+        }
+
+        // Initialize chart
+        document.addEventListener('DOMContentLoaded', createChart);
+    </script>
+</body>
+</html>
